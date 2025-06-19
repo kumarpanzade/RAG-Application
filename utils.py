@@ -6,6 +6,15 @@ import requests
 import streamlit as st
 from typing import List, Dict, Any
 
+from config import (
+    OLLAMA_API_URL,
+    OLLAMA_MODEL_NAME,
+    OLLAMA_TEMPERATURE,
+    OLLAMA_TOP_P,
+    OLLAMA_MAX_TOKENS
+)
+
+
 def extract_text_from_pdf(pdf_file) -> str:
     reader = PdfReader(pdf_file)
     text = ""
@@ -153,33 +162,41 @@ Question: {question}
 
 Please provide a comprehensive answer based on the context above:"""
 
-    response = requests.post(
-        "http://localhost:11434/api/generate",
-        json={
-            "model": "llama3.2:1b",
-            "prompt": prompt,
-            "stream": False,
-            "options": {
-                "temperature": 0.7,
-                "top_p": 0.9,
-                "max_tokens": 1000
+    try:
+        response = requests.post(
+            OLLAMA_API_URL,
+            json={
+                "model": OLLAMA_MODEL_NAME,
+                "prompt": prompt,
+                "stream": False,
+                "options": {
+                    "temperature": OLLAMA_TEMPERATURE,
+                    "top_p": OLLAMA_TOP_P,
+                    "max_tokens": OLLAMA_MAX_TOKENS
+                }
+            },
+            timeout=60
+        )
+        
+        if response.status_code == 200:
+            answer = response.json().get("response", "").strip()
+            return {
+                "answer": answer,
+                "sources": sources,
+                "error": None
             }
-        },
-        timeout=60
-    )
+        else:
+            return {
+                "answer": "Error connecting to language model.",
+                "sources": [],
+                "error": f"API error: {response.status_code}"
+            }
     
-    if response.status_code == 200:
-        answer = response.json().get("response", "").strip()
+    except requests.exceptions.RequestException as e:
         return {
-            "answer": answer,
-            "sources": sources,
-            "error": None
-        }
-    else:
-        return {
-            "answer": "Error connecting to language model.",
+            "answer": "Failed to connect to the language model.",
             "sources": [],
-            "error": f"API error: {response.status_code}"
+            "error": str(e)
         }
 
 def get_collection_stats(collection) -> Dict[str, Any]:
